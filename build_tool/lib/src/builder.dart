@@ -53,6 +53,9 @@ class BuildEnvironment {
 
   final String? glibcVersion;
 
+  // OpenHarmony support
+  final String? ohosSdkNative;
+
   BuildEnvironment({
     required this.configuration,
     required this.crateOptions,
@@ -65,6 +68,7 @@ class BuildEnvironment {
     this.androidMinSdkVersion,
     this.javaHome,
     this.glibcVersion,
+    this.ohosSdkNative,
   });
 
   static BuildConfiguration parseBuildConfiguration(String value) {
@@ -102,6 +106,7 @@ class BuildEnvironment {
       androidMinSdkVersion:
           isAndroid ? int.parse(Environment.minSdkVersion) : null,
       javaHome: isAndroid ? Environment.javaHome : null,
+      ohosSdkNative: Environment.ohosSdkNative,
     );
   }
 }
@@ -175,9 +180,10 @@ class RustBuilder {
   }
 
   Future<Map<String, String>> _buildEnvironment() async {
-    if (target.android == null) {
-      return {};
-    } else {
+    if (target.ohos != null) {
+      // OpenHarmony cross-compilation
+      return _ohosEnvironment();
+    } else if (target.android != null) {
       final sdkPath = environment.androidSdkPath;
       final ndkVersion = environment.androidNdkVersion;
       final minSdkVersion = environment.androidMinSdkVersion;
@@ -201,6 +207,60 @@ class RustBuilder {
         env.installNdk(javaHome: environment.javaHome!);
       }
       return env.buildEnvironment();
+    } else {
+      return {};
     }
+  }
+
+  Map<String, String> _ohosEnvironment() {
+    final sdkNative = environment.ohosSdkNative;
+    if (sdkNative == null) {
+      throw BuildException('OHOS SDK native path is not set');
+    }
+
+    // OpenHarmony NDK uses clang from llvm directory
+    final clangPath = path.join(sdkNative, 'llvm', 'bin', 'clang');
+    final sysroot = path.join(sdkNative, 'sysroot');
+
+    // Determine the clang target triple for OpenHarmony
+    String clangTarget;
+    switch (target.ohos) {
+      case 'arm64-v8a':
+        clangTarget = 'aarch64-linux-ohos';
+        break;
+      case 'armeabi-v7a':
+        clangTarget = 'arm-linux-ohos';
+        break;
+      case 'x86_64':
+        clangTarget = 'x86_64-linux-ohos';
+        break;
+      default:
+        clangTarget = 'aarch64-linux-ohos';
+    }
+
+    // Set linker for the specific Rust target
+    // Rust uses uppercase target name with underscores for env var
+    final targetEnvName = target.rust.toUpperCase().replaceAll('-', '_');
+    final linkerEnvVar = 'CARGO_TARGET_${targetEnvName}_LINKER';
+    final rustflagsEnvVar = 'CARGO_TARGET_${targetEnvName}_RUSTFLAGS';
+
+    // Linker flags needed for cross-compilation:
+    // --target: specify the target triple for clang
+    // -fuse-ld=lld: use LLVM's lld linker instead of system ld
+    // --sysroot: specify the sysroot for headers and libraries
+    final rustflags = '-C link-arg=--target=$clangTarget '
+        '-C link-arg=-fuse-ld=lld '
+        '-C link-arg=--sysroot=$sysroot';
+
+    _log.info('Setting $linkerEnvVar to $clangPath');
+    _log.info('Setting $rustflagsEnvVar to $rustflags');
+
+    return {
+      linkerEnvVar: clangPath,
+      rustflagsEnvVar: rustflags,
+      // Also set CC and AR for potential native dependencies
+      'CC_${target.rust}': clangPath,
+      'AR_${target.rust}': path.join(sdkNative, 'llvm', 'bin', 'llvm-ar'),
+    };
   }
 }
