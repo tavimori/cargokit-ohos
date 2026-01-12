@@ -46,6 +46,10 @@ class Environment {
   // CMAKE
   static String get targetPlatform => _getEnv("CARGOKIT_TARGET_PLATFORM");
 
+  // OHOS (OpenHarmony)
+  static String? get ohosSdkNative =>
+      _getEnvOptional("CARGOKIT_OHOS_SDK_NATIVE");
+
   static String _getEnv(String key) {
     final res = Platform.environment[key];
     if (res == null) {
@@ -61,5 +65,9 @@ class Environment {
     } else {
       return res;
     }
+  }
+
+  static String? _getEnvOptional(String key) {
+    return Platform.environment[key];
   }
 }

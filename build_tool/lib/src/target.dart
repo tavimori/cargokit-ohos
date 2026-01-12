@@ -12,6 +12,7 @@ class Target {
     this.androidMinSdkVersion,
     this.darwinPlatform,
     this.darwinArch,
+    this.ohos,
   });
 
   static final all = [
@@ -38,6 +39,22 @@ class Target {
       flutter: 'android-x64',
       android: 'x86_64',
       androidMinSdkVersion: 21,
+    ),
+    // OpenHarmony targets
+    Target(
+      rust: 'aarch64-unknown-linux-ohos',
+      flutter: 'ohos-arm64',
+      ohos: 'arm64-v8a',
+    ),
+    Target(
+      rust: 'armv7-unknown-linux-ohos',
+      flutter: 'ohos-arm',
+      ohos: 'armeabi-v7a',
+    ),
+    Target(
+      rust: 'x86_64-unknown-linux-ohos',
+      flutter: 'ohos-x64',
+      ohos: 'x86_64',
     ),
     Target(
       rust: 'x86_64-pc-windows-msvc',
@@ -141,4 +158,5 @@ class Target {
   final int? androidMinSdkVersion;
   final String? darwinPlatform;
   final String? darwinArch;
+  final String? ohos;
 }
